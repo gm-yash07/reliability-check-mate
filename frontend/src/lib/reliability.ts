@@ -23,6 +23,9 @@ export interface CheckResult {
   warning: string | null;
   safe_to_answer: boolean;
   expected_match: boolean | null;
+  trust_score?: number;
+  risk?: string;
+  sources?: Array<{ title: string; url: string; snippet: string }>;
 }
 
 const STOPWORDS = new Set([

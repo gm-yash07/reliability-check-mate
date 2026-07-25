@@ -43,6 +43,46 @@ function allowRun(): boolean {
 
 type ExpectedLabel = NonNullable<SampleCase["expectedLabel"]>;
 
+type BackendSource = { title: string; url: string; snippet: string };
+type BackendAnalysisResponse = {
+  answer: string;
+  trust_score: number;
+  label: string;
+  reason: string;
+  risk: string;
+  sources: BackendSource[];
+  warning?: string | null;
+};
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
+
+function toCheckResult(payload: BackendAnalysisResponse): CheckResult {
+  const normalizedLabel =
+    payload.label === "Certain" || payload.label === "Uncertain" || payload.label === "Needs Verification"
+      ? payload.label
+      : "Needs Verification";
+
+  let evidence_status: CheckResult["evidence_status"] = "Missing";
+  if (normalizedLabel === "Certain") evidence_status = "Supported";
+  else if (normalizedLabel === "Uncertain") evidence_status = "Partial";
+
+  return {
+    answer: payload.answer,
+    label: normalizedLabel as CheckResult["label"],
+    reason: payload.reason,
+    evidence_status,
+    perplexity: Math.max(5, Math.min(100, 100 - payload.trust_score)),
+    overlap: normalizedLabel === "Certain" ? 0.9 : normalizedLabel === "Uncertain" ? 0.5 : 0.1,
+    contradiction: payload.risk === "High" ? 0.4 : 0.1,
+    warning: payload.warning ?? null,
+    safe_to_answer: true,
+    expected_match: null,
+    trust_score: payload.trust_score,
+    risk: payload.risk,
+    sources: payload.sources,
+  };
+}
+
 function ReliabilityCheckerPage() {
   const [question, setQuestion] = useState(SAMPLE_CASES[0].question);
   const [answer, setAnswer] = useState(SAMPLE_CASES[0].answer);
@@ -67,33 +107,47 @@ function ReliabilityCheckerPage() {
     setError(null);
   };
 
-  const handleRun = () => {
+  const handleRun = async () => {
     setError(null);
     if (!allowRun()) {
       setError("Rate limit reached. Please wait a moment before running another check.");
       return;
     }
-    if (!question.trim() || !answer.trim()) {
-      setError("Question and answer are required.");
+    if (!question.trim()) {
+      setError("Question is required.");
       return;
     }
     setRunning(true);
-    // Simulated async so UI feels alive; scoring itself is sync.
-    setTimeout(() => {
-      const sources = source
-        .split(/\n{2,}/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const res = runReliabilityCheck({
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+
+      const payload = (await response.json().catch(() => null)) as Partial<BackendAnalysisResponse> | null;
+      if (!response.ok || !payload?.answer) {
+        throw new Error((payload as { message?: string } | null)?.message ?? "Unable to analyze the request.");
+      }
+
+      setResult(toCheckResult(payload as BackendAnalysisResponse));
+    } catch (error) {
+      const fallback = runReliabilityCheck({
         question,
         answer,
-        sources,
+        sources: source
+          .split(/\n{2,}/)
+          .map((s) => s.trim())
+          .filter(Boolean),
         expectedLabel: expected,
         confidence,
       });
-      setResult(res);
+      setResult(fallback);
+      setError(error instanceof Error ? error.message : "Unable to analyze the request.");
+    } finally {
       setRunning(false);
-    }, 220);
+    }
   };
 
   const runAllDemo = () => {
@@ -374,9 +428,9 @@ function OutputPanel({ result, expected }: { result: CheckResult | null; expecte
 
           <div className="mt-5 grid grid-cols-2 gap-3">
             <Stat label="Evidence" value={result.evidence_status} tone={evidenceTone(result.evidence_status)} />
+            <Stat label="Trust score" value={result.trust_score !== undefined ? `${result.trust_score}` : `${Math.max(0, 100 - result.perplexity)}`} />
             <Stat label="Overlap" value={`${Math.round(result.overlap * 100)}%`} />
             <Stat label="Contradiction" value={`${Math.round(result.contradiction * 100)}%`} tone={result.contradiction > 0.4 ? "danger" : "default"} />
-            <Stat label="Perplexity" value={String(result.perplexity)} tone={result.perplexity > 70 ? "warn" : "default"} />
           </div>
 
           <div className="mt-5">
@@ -402,6 +456,22 @@ function OutputPanel({ result, expected }: { result: CheckResult | null; expecte
             <p className="mt-1 text-foreground">{result.reason}</p>
           </div>
 
+          {result.sources && result.sources.length > 0 && (
+            <div className="mt-4 rounded-lg border border-border bg-surface-elev/70 p-3 text-sm">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Evidence</p>
+              <ul className="mt-2 space-y-2">
+                {result.sources.map((source, index) => (
+                  <li key={`${source.url}-${index}`} className="rounded-md border border-border/60 bg-background/70 p-2">
+                    <a href={source.url} target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+                      {source.title}
+                    </a>
+                    <p className="mt-1 text-xs text-muted-foreground">{source.snippet}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {result.warning && (
             <div className="mt-3 flex items-start gap-2 rounded-lg border border-[color-mix(in_oklab,var(--uncertain)_45%,transparent)] bg-[color-mix(in_oklab,var(--uncertain)_15%,transparent)] p-3 text-sm">
               <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -423,6 +493,9 @@ function OutputPanel({ result, expected }: { result: CheckResult | null; expecte
     perplexity: result.perplexity,
     warning: result.warning,
     safe_to_answer: result.safe_to_answer,
+    trust_score: result.trust_score,
+    risk: result.risk,
+    sources: result.sources,
   },
   null,
   2,
