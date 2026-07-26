@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from app.api.analyze import router as analyze_router
 from app.config import FRONTEND_ORIGINS
 
-app = FastAPI(title="Axis Guardrails Backend")
+app = FastAPI(title="Axis Guardrail Backend")
 
 
 @app.exception_handler(RequestValidationError)

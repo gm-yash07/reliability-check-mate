@@ -11,13 +11,13 @@ import {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Reliability Checker — Verify AI Answers Against Evidence" },
+      { title: "Axis Guardrail — Verify AI Answers Against Evidence" },
       {
         name: "description",
         content:
           "Score AI-generated answers for reliability. Get Certain / Uncertain / Needs Verification labels with evidence, contradiction detection, and an uncertainty meter.",
       },
-      { property: "og:title", content: "Reliability Checker" },
+      { property: "og:title", content: "Axis Guardrail" },
       {
         property: "og:description",
         content: "Verify AI answers against sources with a rule-based reliability engine.",
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: ReliabilityCheckerPage,
+  component: AxisGuardrailPage,
 });
 
 // --- Rate limiter (client-side courtesy limiter; backend adds real limits) --
@@ -83,7 +83,7 @@ function toCheckResult(payload: BackendAnalysisResponse): CheckResult {
   };
 }
 
-function ReliabilityCheckerPage() {
+function AxisGuardrailPage() {
   const [question, setQuestion] = useState(SAMPLE_CASES[0].question);
   const [answer, setAnswer] = useState(SAMPLE_CASES[0].answer);
   const [source, setSource] = useState(SAMPLE_CASES[0].sources.join("\n\n"));
@@ -123,7 +123,11 @@ function ReliabilityCheckerPage() {
       const response = await fetch(`${API_BASE_URL}/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({
+          question,
+          answer: answer.trim() ? answer.trim() : undefined,
+          sources: source.trim() ? source.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean) : undefined,
+        }),
       });
 
       const payload = (await response.json().catch(() => null)) as Partial<BackendAnalysisResponse> | null;
@@ -345,7 +349,7 @@ function Header() {
           </svg>
         </div>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Reliability Checker</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Axis Guardrail</h1>
           <p className="text-sm text-muted-foreground">
             Score AI answers with evidence, contradiction, and uncertainty signals.
           </p>

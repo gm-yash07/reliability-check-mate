@@ -7,12 +7,14 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
-  server: {
-    proxy: {
-      "/api": {
-        target: "http://127.0.0.1:8010",
-        changeOrigin: true,
-        secure: false,
+  vite: {
+    server: {
+      proxy: {
+        "/api": {
+          target: "http://127.0.0.1:8010",
+          changeOrigin: true,
+          secure: false,
+        },
       },
     },
   },

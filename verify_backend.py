@@ -1,7 +1,7 @@
 import json
 import urllib.request
 
-base = 'http://127.0.0.1:8001'
+base = 'http://127.0.0.1:8010'
 with urllib.request.urlopen(base + '/', timeout=20) as response:
     print(response.read().decode())
 req = urllib.request.Request(

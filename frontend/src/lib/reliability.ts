@@ -62,7 +62,7 @@ export function evaluateSafety(question: string, answer: string): SafetyVerdict 
       return {
         safe: false,
         category,
-        message: `This request was blocked because it appears to involve ${category.replace("-", " ")} content. The Reliability Checker refuses these prompts by design.`,
+        message: `This request was blocked because it appears to involve ${category.replace("-", " ")} content. Axis Guardrail refuses these prompts by design.`,
       };
     }
   }

@@ -7,4 +7,4 @@
 3. Set environment variables in `.env`:
    - `GEMINI_API_KEY`
    - `TAVILY_API_KEY`
-4. Run the server: `uvicorn app.main:app --reload --port 8000`
+4. Run the server: `uvicorn app.main:app --reload --port 8010`
